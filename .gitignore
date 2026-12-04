@@ -1,0 +1,4 @@
+/ps5xtract-native
+*.dSYM/
+__pycache__/
+.DS_Store

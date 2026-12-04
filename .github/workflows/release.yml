@@ -1,0 +1,43 @@
+name: Release
+
+# Push a tag like v1.0.0 to put the CLI and payload on a draft GitHub release.
+# Review the draft, then publish it.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to release (must already exist), e.g. v1.0.0"
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  TAG: ${{ github.event.inputs.tag || github.ref_name }}
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - name: Test
+        run: make test
+      - name: Package
+        run: |
+          name="ps5xtract-${TAG}"
+          mkdir -p "dist/$name"
+          cp ps5xtract.py ps5xtract.elf README.md LICENSE THIRD_PARTY_NOTICES.md "dist/$name/"
+          (cd dist && zip -r "$name.zip" "$name")
+          cp ps5xtract.elf dist/
+          cd dist && sha256sum -- *.zip ps5xtract.elf > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$TAG" dist/*.zip dist/ps5xtract.elf dist/SHA256SUMS.txt \
+            --draft --verify-tag --title "ps5xtract ${TAG}" \
+            --notes-file packaging/release-notes.md --generate-notes
